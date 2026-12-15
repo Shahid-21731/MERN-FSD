@@ -1,22 +1,21 @@
 const User = require("../model/userSchema");
-const httpError = require("../utils/httpError");
+const bcrypt = require("bcryptjs");
 
-const registerUser = async ({ name, email, password, age }) =>
-  User.create({ name, email, password, age });
+function register({ name, email, password, age } = {}) {
+    return User.create({ name, email, password, age });
+}
 
-const loginUser = async ({ email, password }) => {
+async function login({ email, password } = {}) {
+    if (typeof email !== "string" || !email.trim() || typeof password !== "string" || !password) {
+        throw { status: 400, message: "Email and password are required" };
+    }
 
-  if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
-    throw httpError(400, "Email and password are required");
-  }
+    const user = await User.findOne({ email }).select("+password");
+    if (!user) throw { status: 404, message: "User not found with this email" };
+    if (!await bcrypt.compare(password, user.password)) {
+        throw { status: 401, message: "Incorrect password" };
+    }
+    return user;
+}
 
-  const user = await User.findOne({ email: email.trim().toLowerCase() }).select("+password");
-  if (!user) throw httpError(404, "User not found with this email");
-
-  const isMatch = await user.comparePassword(password);
-  if (!isMatch) throw httpError(401, "Incorrect password");
-
-  return user;
-};
-
-module.exports = { registerUser, loginUser };
+module.exports = { register, login };

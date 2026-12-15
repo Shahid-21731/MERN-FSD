@@ -1,70 +1,16 @@
-
-const express = require("express");
-const router = express.Router();
-
+const router = require("express").Router();
 const { protect, authorizeRoles } = require("../middleware/authMiddleware");
+const requests = require("../controller/requestController");
 
-const {
-  createRequest,
-  getMyRequests,
-  getAllRequests,
-  getRequestById,
-  editRequest,
-  cancelRequest,
-  updateRequestStatus
-} = require("../controller/requestController");
+const user = authorizeRoles("USER");
+const admin = authorizeRoles("ADMIN");
 
-
-router.post(
-  "/",
-  protect,
-  authorizeRoles("USER"),
-  createRequest
-);
-
-router.get(
-  "/my",
-  protect,
-  authorizeRoles("USER"),
-  getMyRequests
-);
-
-
-router.get(
-  "/",
-  protect,
-  authorizeRoles("ADMIN"),
-  getAllRequests
-);
-
-
-router.get(
-  "/:id",
-  protect,
-  authorizeRoles("USER", "ADMIN"),
-  getRequestById
-);
-
-router.patch(
-  "/:id",
-  protect,
-  authorizeRoles("USER"),
-  editRequest
-);
-
-router.patch(
-  "/:id/cancel",
-  protect,
-  authorizeRoles("USER"),
-  cancelRequest
-);
-
-
-router.patch(
-  "/:id/status",
-  protect,
-  authorizeRoles("ADMIN"),
-  updateRequestStatus
-);
+router.post("/", protect, user, requests.create);
+router.get("/my", protect, user, requests.myRequests);
+router.get("/", protect, admin, requests.listAll);
+router.get("/:id", protect, requests.getOne);
+router.patch("/:id", protect, requests.edit);
+router.patch("/:id/cancel", protect, requests.cancel);
+router.patch("/:id/status", protect, admin, requests.decide);
 
 module.exports = router;

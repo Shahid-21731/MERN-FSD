@@ -1,75 +1,35 @@
-const mongoose = require("mongoose");
+const { Schema, model } = require("mongoose");
 const bcrypt = require("bcryptjs");
 
-const userSchema = new mongoose.Schema(
-  {
-    name: {
-      type: String,
-      required: [true, "Name is required"],
-      trim: true,
-    },
+const userSchema = new Schema({
+    name: { type: String, required: true, trim: true },
     email: {
-      type: String,
-      required: [true, "Email is required"],
-      unique: true,
-      trim: true,
-      lowercase: true,
-      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Please enter a valid email"],
+        type: String, required: true, unique: true, lowercase: true, trim: true,
+        match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Invalid email format"]
     },
     password: {
-      type: String,
-      required: [true, "Password is required"],
-      minlength: [8, "Password must be at least 8 characters"],
-      validate: [
-        {
-          validator: (value) => /[A-Z]/.test(value),
-          message: "Password must contain an uppercase letter",
-        },
-        {
-          validator: (value) => /[a-z]/.test(value),
-          message: "Password must contain a lowercase letter",
-        },
-        {
-          validator: (value) => /[^A-Za-z0-9\s]/.test(value),
-          message: "Password must contain a special character",
-        },
-      ],
-      select: false, 
+        type: String, required: true, select: false,
+        minlength: [8, "Password must be at least 8 characters"],
+        match: [/^(?=.*[A-Z])(?=.*[a-z])(?=.*[^a-zA-Z0-9\s])/,
+            "Password must contain uppercase, lowercase and special characters"],
+        cast: "Invalid password"
     },
-    age: {
-      type: Number,
-      required: [true, "Age is required"],
-      min: [18, "Age must be 18 or above"],
-    },
-    role: {
-      type: String,
-      enum: {
-        values: ["USER", "ADMIN"],
-        message: "Role must be USER or ADMIN",
-      },
-      default: "USER",
-    },
-  },
-  { timestamps: true }
-);
-
+    age: { type: Number, required: true, min: [18, "Age must be 18 or above"] },
+    role: { type: String, required: true, enum: ["USER", "ADMIN"], default: "USER" }
+}, {
+    timestamps: true,
+    versionKey: false,
+    toJSON: {
+        transform(doc, data) {
+            delete data.password;
+        }
+    }
+});
 
 userSchema.pre("save", async function () {
-  if (!this.isModified("password")) return;
-  this.password = await bcrypt.hash(this.password, 10);
+    if (this.isModified("password")) {
+        this.password = await bcrypt.hash(this.password, 10);
+    }
 });
 
-userSchema.methods.comparePassword = function (plainPassword) {
-  return bcrypt.compare(plainPassword, this.password);
-};
-
-
-userSchema.set("toJSON", {
-  transform: (doc, ret) => {
-    delete ret.password;
-    delete ret.__v;
-    return ret;
-  },
-});
-
-module.exports = mongoose.model("User", userSchema);
+module.exports = model("User", userSchema);

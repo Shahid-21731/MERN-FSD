@@ -1,35 +1,29 @@
-
 const User = require("../model/userSchema");
 const Request = require("../model/requestSchema");
+const requests = require("./requestServices");
 
+function getAllUsers() {
+    return User.find();
+}
 
-const getAllUsers = async () => {
-  return await User.find().select("-password");
-};
+async function getAUser(id) {
+    const user = await User.findById(id);
+    if (!user) throw { status: 404, message: "User not found" };
+    return user;
+}
 
-const getUserById = async (id) => {
-  return await User.findById(id).select("-password");
-};
+async function getRequests(id) {
+    const user = await getAUser(id);
+    return requests.listForUser(user._id);
+}
 
-const getUserRequests = async (userId) => {
-  return await Request.find({ user: userId })
-    .populate("user", "name email role")
-    .populate("reviewedBy", "name email");
-};
+async function deleteUser(id) {
+    const user = await getAUser(id);
+    if (user.role === "ADMIN") throw { status: 403, message: "ADMIN account cannot be deleted" };
 
-const deleteUser = async (id) => {
-  const deletedRequests = await Request.deleteMany({
-    user: id
-  });
+    await user.deleteOne();
+    const result = await Request.deleteMany({ user: user._id });
+    return result.deletedCount;
+}
 
-  await User.findByIdAndDelete(id);
-
-  return deletedRequests.deletedCount;
-};
-
-module.exports = {
-  getAllUsers,
-  getUserById,
-  getUserRequests,
-  deleteUser
-};
+module.exports = { getAllUsers, getAUser, getRequests, deleteUser };

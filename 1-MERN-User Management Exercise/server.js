@@ -5,14 +5,8 @@ const userRoutes = require('./routes/userroute');
 const errorMiddleware = require('./middleware/errorMiddleware');
 
 const app = express();
-
-
 connectDB();
-
-
 app.use(express.json());
-
-
 app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'OK',

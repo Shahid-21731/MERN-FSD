@@ -1,51 +1,24 @@
-
-const express = require("express");
-const dotenv = require("dotenv");
-const connectDB = require("./config/db");
-
+const dotenv=require("dotenv");
+const connectDB=require("./config/db")
 dotenv.config();
 
-const app = express();
+const PORT =process.env.PORT || 3000
 
-// Connect database
-connectDB();
+const startserver=  async() =>{
+    try{
+        if (!process.env.JWT_SECRET?.trim()) throw new Error("JWT_SECRET is required");
+        await connectDB();
+        const app=require("./app");
 
-// Middleware
-app.use(express.json());
+        return app.listen(PORT, () => {
+            console.log(`Server is running on the Port ${PORT}`);
+            console.log(`http://localhost:${PORT}`)
+        })
+    }
+    catch(error){
+        console.error(error.message);
+        process.exit(1);
+    }
+}
 
-// Routes
-const authRoute = require("./routes/authRoute");
-const userRoute = require("./routes/userRoute");
-const requestRoute = require("./routes/requestRoute");
-
-// Health check
-app.get("/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Server is running"
-  });
-});
-
-// API routes
-app.use("/api/auth", authRoute);
-app.use("/api/users", userRoute);
-app.use("/api/requests", requestRoute);
-
-// 404 route
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    message: "Route not found"
-  });
-});
-
-// Error middleware
-const errorMiddleware = require("./middleware/errorMiddleware");
-app.use(errorMiddleware);
-
-// Start server
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+startserver();

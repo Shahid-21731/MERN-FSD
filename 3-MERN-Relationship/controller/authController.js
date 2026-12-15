@@ -1,43 +1,34 @@
-const authServices = require("../service/authServices");
+const auth = require("../service/authServices");
 const generateToken = require("../utils/generateToken");
+const jwt = require("jsonwebtoken");
 
-const ONE_DAY = 24 * 60 * 60 * 1000; //
-
-
-const cookieOptions = () => ({
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "strict",
-});
-
-const register = async (req, res, next) => {
-  try {
-    const user = await authServices.registerUser(req.body || {});
-    res.status(201).json({ success: true, message: "User registered successfully", data: user });
-  } catch (error) {
-    next(error);
-  }
+const cookieOptions = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/"
 };
 
-const login = async (req, res, next) => {
-  try {
-    const user = await authServices.loginUser(req.body || {});
-    const token = generateToken(user._id);
+async function register(req, res) {
+    const data = await auth.register(req.body);
+    res.status(201).json({ success: true, message: "User registered successfully", data });
+}
 
-    res.cookie("token", token, { ...cookieOptions(), maxAge: ONE_DAY });
-    res.status(200).json({ success: true, message: "Login successful", data: user });
-  } catch (error) {
-    next(error);
-  }
-};
+async function login(req, res) {
+    const data = await auth.login(req.body);
+    const token = generateToken(data.id);
+    const { exp, iat } = jwt.decode(token);
+    res.cookie("token", token, { ...cookieOptions, maxAge: (exp - iat) * 1000 });
+    res.json({ success: true, message: "Login successful", data });
+}
 
-const logout = (req, res) => {
-  res.clearCookie("token", cookieOptions());
-  res.status(200).json({ success: true, message: "Logged out successfully" });
-};
+function logout(req, res) {
+    res.clearCookie("token", cookieOptions);
+    res.json({ success: true, message: "Logged out successfully" });
+}
 
-const me = (req, res) => {
-  res.status(200).json({ success: true, data: req.user });
-};
+function me(req, res) {
+    res.json({ success: true, data: req.user });
+}
 
 module.exports = { register, login, logout, me };
