@@ -4,6 +4,9 @@ const errorMiddleware = require("./middleware/errorMiddleware");
 const app = express();
 
 app.use(express.json());
+app.use("/api/auth", require("./routes/authRoute"));
+app.use("/api/requests", require("./routes/requestRoute"));
+app.use("/api/users", require("./routes/userRoute"));
 app.use(cookieParser());
 app.get("/health", (req, res) => {
     res.json({ status: "OK", message: "Server is running" });
