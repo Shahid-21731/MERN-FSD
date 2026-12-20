@@ -9,6 +9,7 @@
     "mongoose": "^9.13.4"
   },
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+  "dev": "nodemon server.js"
   }
 }
