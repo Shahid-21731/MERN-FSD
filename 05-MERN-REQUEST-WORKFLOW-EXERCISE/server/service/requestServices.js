@@ -1,160 +1,121 @@
-const mongoose = require("mongoose");
 const Request = require("../model/requestSchema");
+const AppError = require("../utils/AppError");
 
-const EDITABLE_FIELDS = ["loanType", "amount", "tenureMonths", "purpose"];
-
-const createError = (statusCode, message) => {
-  const error = new Error(message);
-  error.statusCode = statusCode;
-  return error;
-};
+const EDITABLE = ["loanType", "amount", "tenureMonths", "purpose"];
+const SAFE_USER = "name email role";
+const SAFE_REVIEWER = "name email";
+const NOT_DELETED = { isDeleted: { $ne: true } }; // every query includes this
 
 const checkId = (id) => {
-  if (!mongoose.isObjectIdOrHexString(id)) {
-    throw createError(400, "Invalid request id");
-  }
+  if (!/^[a-f\d]{24}$/i.test(id)) throw new AppError(400, "Invalid request id");
 };
 
-const loadRequest = async (id, requester) => {
+// Steps 3 to 5 of the order of checks: valid id, exists and not discarded,
+// visible to this user (an ADMIN can never see a DRAFT).
+const loadVisible = async (id, user) => {
   checkId(id);
-  const request = await Request.findOne({ _id: id, isDeleted: false });
-  if (!request) throw createError(404, "Request not found");
-  if (requester.role === "ADMIN" && request.status === "DRAFT") {
-    throw createError(404, "Request not found");
-  }
+  const request = await Request.findOne({ _id: id, ...NOT_DELETED });
+  if (!request) throw new AppError(404, "Request not found");
+  if (user.role === "ADMIN" && request.status === "DRAFT") throw new AppError(404, "Request not found");
   return request;
 };
 
-const assertOwner = (request, user) => {
-  if (String(request.user) !== String(user._id)) {
-    throw createError(403, "Access denied: only the owner can modify this request");
+const ensureOwner = (request, user) => {
+  if (!request.user.equals(user._id)) {
+    throw new AppError(403, "Access denied: only the owner can edit, submit, cancel or discard this request");
   }
 };
 
-const assertStatus = (request, status, message) => {
-  if (request.status !== status) {
-    throw createError(409, message);
-  }
+const ensureStatus = (request, status, message) => {
+  if (request.status !== status) throw new AppError(409, message);
 };
 
-const createDraft = async (userId, body) => {
-  const { loanType, amount, tenureMonths, purpose } = body || {};
-  return await Request.create({
-    user: userId,
-    loanType,
-    amount,
-    tenureMonths,
-    purpose,
-    status: "DRAFT",
+exports.create = async (user, body) => {
+  const data = {};
+  EDITABLE.forEach((k) => {
+    if (body[k] !== undefined) data[k] = body[k];
   });
+  data.user = user._id; // from the cookie, never from the body
+  data.status = "DRAFT";
+  return Request.create(data);
 };
 
-const getMyRequests = async (userId) => {
-  return await Request.find({ user: userId, isDeleted: false }).sort({
-    createdAt: -1,
-  });
-};
+exports.listMine = (user) => Request.find({ user: user._id, ...NOT_DELETED }).sort({ createdAt: -1 });
 
-const getAllRequests = async () => {
-  return await Request.find({ isDeleted: false, status: { $ne: "DRAFT" } })
-    .populate("user", "name email role")
-    .sort({ createdAt: -1 });
-};
+exports.listAll = () =>
+  Request.find({ status: { $ne: "DRAFT" }, ...NOT_DELETED })
+    .sort({ createdAt: -1 })
+    .populate("user", SAFE_USER)
+    .populate("reviewedBy", SAFE_REVIEWER);
 
-const getRequestById = async (id, requester) => {
-  checkId(id);
-
-  const request = await Request.findOne({ _id: id, isDeleted: false })
-    .populate("user", "name email role")
-    .populate("reviewedBy", "name email");
-  if (!request) throw createError(404, "Request not found");
-
-  if (requester.role === "ADMIN") {
-    if (request.status === "DRAFT") throw createError(404, "Request not found");
-    return request;
+exports.getOne = async (id, user) => {
+  const request = await loadVisible(id, user);
+  if (user.role === "USER" && !request.user.equals(user._id)) {
+    throw new AppError(403, "Access denied: you can only access your own requests");
   }
-
-  if (String(request.user?._id) !== String(requester._id)) {
-    throw createError(403, "Access denied: you can only access your own requests");
-  }
-
+  await request.populate([
+    { path: "user", select: SAFE_USER },
+    { path: "reviewedBy", select: SAFE_REVIEWER },
+  ]);
   return request;
 };
 
-const updateDraft = async (id, body, requester) => {
-  const request = await loadRequest(id, requester);
-  assertOwner(request, requester);
-  assertStatus(request, "DRAFT", "Only DRAFT requests can be edited");
-
-  const data = body || {};
-  const keys = Object.keys(data);
-  if (keys.some((key) => !EDITABLE_FIELDS.includes(key))) {
-    throw createError(400, "Only loanType, amount, tenureMonths and purpose can be edited");
+exports.edit = async (id, user, body) => {
+  const request = await loadVisible(id, user);
+  ensureOwner(request, user);
+  ensureStatus(request, "DRAFT", "Only DRAFT requests can be edited");
+  const keys = Object.keys(body);
+  if (keys.length === 0) throw new AppError(400, "No fields provided to update");
+  if (keys.some((k) => !EDITABLE.includes(k))) {
+    throw new AppError(400, "Only loanType, amount, tenureMonths and purpose can be edited");
   }
-  if (keys.length === 0) {
-    throw createError(400, "No fields provided to update");
-  }
-
-  Object.assign(request, data);
-  return await request.save();
-};
-
-const submitRequest = async (id, requester) => {
-  const request = await loadRequest(id, requester);
-  assertOwner(request, requester);
-  assertStatus(request, "DRAFT", "Only DRAFT requests can be submitted");
-
-  request.status = "PENDING";
-  return await request.save();
-};
-
-const discardDraft = async (id, requester) => {
-  const request = await loadRequest(id, requester);
-  assertOwner(request, requester);
-  assertStatus(request, "DRAFT", "Only DRAFT requests can be discarded");
-
-  request.isDeleted = true;
+  keys.forEach((k) => {
+    request[k] = body[k];
+  });
   await request.save();
+  return request;
 };
 
-const cancelRequest = async (id, requester) => {
-  const request = await loadRequest(id, requester);
-  assertOwner(request, requester);
-  assertStatus(request, "PENDING", "Only PENDING requests can be cancelled");
+exports.submit = async (id, user) => {
+  const request = await loadVisible(id, user);
+  ensureOwner(request, user);
+  ensureStatus(request, "DRAFT", "Only DRAFT requests can be submitted");
+  request.status = "PENDING";
+  request.submittedAt = new Date();
+  await request.save();
+  return request;
+};
 
+exports.discard = async (id, user) => {
+  const request = await loadVisible(id, user);
+  ensureOwner(request, user);
+  ensureStatus(request, "DRAFT", "Only DRAFT requests can be discarded");
+  request.isDeleted = true; // soft delete: the document stays in the database
+  request.deletedAt = new Date();
+  await request.save();
+  return request;
+};
+
+exports.cancel = async (id, user) => {
+  const request = await loadVisible(id, user);
+  ensureOwner(request, user);
+  ensureStatus(request, "PENDING", "Only PENDING requests can be cancelled");
   request.status = "CANCELLED";
-  return await request.save();
+  await request.save();
+  return request;
 };
 
-const decideRequest = async (id, body, admin) => {
-  const request = await loadRequest(id, admin);
-  assertStatus(request, "PENDING", "Only PENDING requests can be approved or rejected");
-
-  const { status, remarks } = body || {};
-  if (status !== "APPROVED" && status !== "REJECTED") {
-    throw createError(400, "Status must be APPROVED or REJECTED");
-  }
-
-  const text = remarks === undefined || remarks === null ? "" : String(remarks).trim();
-  if (status === "REJECTED" && !text) {
-    throw createError(400, "Remarks are required when rejecting a request");
-  }
-
+exports.decide = async (id, admin, body) => {
+  const request = await loadVisible(id, admin);
+  ensureStatus(request, "PENDING", "Only PENDING requests can be approved or rejected");
+  const { status } = body;
+  if (!["APPROVED", "REJECTED"].includes(status)) throw new AppError(400, "Status must be APPROVED or REJECTED");
+  const remarks = typeof body.remarks === "string" ? body.remarks.trim() : "";
+  if (status === "REJECTED" && !remarks) throw new AppError(400, "Remarks are required when rejecting a request");
   request.status = status;
   request.reviewedBy = admin._id;
   request.reviewedAt = new Date();
-  if (text) request.remarks = text;
-  return await request.save();
-};
-
-module.exports = {
-  createDraft,
-  getMyRequests,
-  getAllRequests,
-  getRequestById,
-  updateDraft,
-  submitRequest,
-  discardDraft,
-  cancelRequest,
-  decideRequest,
+  if (remarks) request.remarks = remarks;
+  await request.save();
+  return request;
 };

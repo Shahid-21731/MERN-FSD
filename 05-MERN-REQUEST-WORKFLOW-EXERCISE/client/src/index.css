@@ -1,5 +1,25 @@
-body{
-  font-family : system-ui, sams-serif;
-  margin : 0;
-  padding: 24px;
-}
+body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #1c2430; }
+.container { max-width: 860px; margin: 0 auto; padding: 24px 16px; }
+h1, h2 { margin-top: 0; }
+form { display: flex; flex-direction: column; gap: 12px; max-width: 420px; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
+input, select, textarea { padding: 8px; font-size: 14px; border: 1px solid #b8c0cc; border-radius: 4px; font-family: inherit; }
+button { padding: 8px 14px; font-size: 14px; border: 1px solid #2a5bd7; background: #2a5bd7; color: #fff; border-radius: 4px; cursor: pointer; }
+button.secondary { background: #fff; color: #2a5bd7; }
+button.danger { background: #c62828; border-color: #c62828; }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+.msg { padding: 10px 12px; border-radius: 4px; margin: 12px 0; font-size: 14px; }
+.msg.success { background: #e6f4ea; color: #1e6b34; }
+.msg.error { background: #fdecea; color: #a12622; }
+.msg ul { margin: 6px 0 0; padding-left: 18px; }
+.field-error { color: #a12622; font-size: 12px; font-weight: 400; }
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e1e5ea; font-size: 14px; }
+tr.click { cursor: pointer; }
+tr.click:hover { background: #f0f4ff; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #fff; }
+dl { display: grid; grid-template-columns: 160px 1fr; gap: 6px 12px; background: #fff; padding: 16px; border-radius: 4px; }
+dt { font-weight: 600; } dd { margin: 0; }
+.confirm { display: inline-flex; gap: 8px; align-items: center; padding: 6px 10px; background: #fff7e0; border: 1px solid #f0c040; border-radius: 4px; font-size: 14px; }
+nav { margin-bottom: 16px; display: flex; gap: 12px; }

@@ -1,12 +1,10 @@
-import { Navigate, Outlet } from 'react-router'
-import { useAuth } from '../context/useAuth'
+import { Navigate, Outlet } from "react-router";
+import { useAuth } from "../context/AuthContext";
+import Loading from "./Loading";
 
-function ProtectedRoute() {
-  const { status } = useAuth()
-
-  if (status === 'loading') return <p>Checking session...</p>
-  if (status !== 'authenticated') return <Navigate to="/login" replace />
-  return <Outlet />
+export default function ProtectedRoute() {
+  const { status } = useAuth();
+  if (status === "loading") return <Loading text="Checking session..." />;
+  if (status !== "authenticated") return <Navigate to="/login" replace />;
+  return <Outlet />;
 }
-
-export default ProtectedRoute

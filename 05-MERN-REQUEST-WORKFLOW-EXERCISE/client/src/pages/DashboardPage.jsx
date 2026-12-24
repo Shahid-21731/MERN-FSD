@@ -1,58 +1,50 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
-import { getApiError } from '../api/axiosClient'
-import { useAuth } from '../context/useAuth'
+import { useState } from "react";
+import { Link } from "react-router";
+import { getErrorInfo } from "../api/axiosClient";
+import Message from "../components/Message";
+import { useAuth } from "../context/AuthContext";
 
-function DashboardPage() {
-  const { user, logout, reloadProfile } = useAuth()
-  const [errorMessage, setErrorMessage] = useState('')
-  const [busy, setBusy] = useState(false)
+export default function DashboardPage() {
+  const { user, logout, reloadProfile } = useAuth();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const handleReload = async () => {
-    setErrorMessage('')
-    setBusy(true)
-
+  const reload = async () => {
+    setError("");
+    setBusy(true);
     try {
-      await reloadProfile()
-    } catch (error) {
-      setErrorMessage(getApiError(error).message)
+      await reloadProfile(); // a 401 here is handled by the interceptor (log out, go to /login)
+    } catch (err) {
+      const info = getErrorInfo(err);
+      if (info.status !== 401) setError(info.message);
     } finally {
-      setBusy(false)
+      setBusy(false);
     }
-  }
-
-  const handleLogout = async () => {
-    setBusy(true)
-    await logout()
-  }
+  };
 
   return (
-    <main>
-      <h1>
-        {user.role === 'ADMIN' ? 'Admin Dashboard' : 'Customer Dashboard'}
-      </h1>
-
-      {errorMessage && <p role="alert">{errorMessage}</p>}
-
-      <p>Name: {user.name}</p>
-      <p>Email: {user.email}</p>
-      <p>Age: {user.age}</p>
-      <p>Role: {user.role}</p>
-
-      <p>
-        <Link to="/requests">
-          {user.role === 'ADMIN' ? 'Review loan requests' : 'My loan requests'}
-        </Link>
-      </p>
-
-      <button type="button" onClick={handleReload} disabled={busy}>
-        Reload profile
-      </button>{' '}
-
-      <button type="button" onClick={handleLogout} disabled={busy}>
-        Logout
-      </button>
-    </main>
-  )
+    <div className="container">
+      <h1>{user.role === "ADMIN" ? "Admin Dashboard" : "Customer Dashboard"}</h1>
+      <Message type="error" text={error} />
+      <dl>
+        <dt>Name</dt>
+        <dd>{user.name}</dd>
+        <dt>Email</dt>
+        <dd>{user.email}</dd>
+        <dt>Age</dt>
+        <dd>{user.age}</dd>
+        <dt>Role</dt>
+        <dd>{user.role}</dd>
+      </dl>
+      <div className="row">
+        <Link to="/requests">Requests</Link> {/* REQUESTS_LINK */}
+        <button type="button" className="secondary" onClick={reload} disabled={busy}>
+          Reload profile
+        </button>
+        <button type="button" onClick={logout}>
+          Logout
+        </button>
+      </div>
+    </div>
+  );
 }
-export default DashboardPage

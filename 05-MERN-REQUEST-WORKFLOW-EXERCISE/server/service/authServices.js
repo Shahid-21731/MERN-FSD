@@ -1,22 +1,31 @@
 const User = require("../model/userSchema");
-const createError = (statusCode, message) => {
-  const error = new Error(message);
-  error.statusCode = statusCode;
-  return error;
+const AppError = require("../utils/AppError");
+
+const clean = (user) => {
+  const obj = user.toObject();
+  delete obj.password;
+  return obj;
 };
-const registerUser = async ({ name, email, password, age }) => {
-  return await User.create({ name, email, password, age, role: "USER" });
-};
-const loginUser = async (email, password) => {
-  if (!email || !password) {
-    throw createError(400, "Email and password are required");
+
+exports.register = async (body) => {
+  const { name, email, password, age } = body;
+  if (typeof email === "string") {
+    const exists = await User.findOne({ email: email.toLowerCase().trim() });
+    if (exists) throw new AppError(409, "Email already exists");
   }
-  const user = await User.findOne({
-    email: String(email).trim().toLowerCase(),
-  }).select("+password");
-  if (!user) throw createError(404, "User not found with this email");
-  const isMatch = await user.comparePassword(String(password));
-  if (!isMatch) throw createError(401, "Incorrect password");
+  // role is never taken from the body: the schema default (USER) is used
+  const user = await User.create({ name, email, password, age });
+  return clean(user);
+};
+
+exports.login = async ({ email, password } = {}) => {
+  if (!email || !password || typeof email !== "string" || typeof password !== "string") {
+    throw new AppError(400, "Email and password are required");
+  }
+  const user = await User.findOne({ email: email.toLowerCase().trim() }).select("+password");
+  if (!user) throw new AppError(404, "User not found with this email");
+  if (!(await user.comparePassword(password))) throw new AppError(401, "Incorrect password");
   return user;
 };
-module.exports = { registerUser, loginUser };
+
+exports.clean = clean;

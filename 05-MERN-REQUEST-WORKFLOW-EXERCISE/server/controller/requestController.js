@@ -1,105 +1,25 @@
-const requestService = require("../service/requestServices");
+const service = require("../service/requestServices");
+const asyncHandler = require("../utils/asyncHandler");
 
-exports.createDraft = async (req, res, next) => {
-  try {
-    const request = await requestService.createDraft(req.user._id, req.body);
-    res
-      .status(201)
-      .json({ success: true, message: "Draft created successfully", data: request });
-  } catch (error) {
-    next(error);
-  }
-};
+const list = (res, data) =>
+  res.status(200).json({ success: true, message: "Requests fetched successfully", count: data.length, data });
+const ok = (res, status, message, data) => res.status(status).json({ success: true, message, data });
 
-exports.getMyRequests = async (req, res, next) => {
-  try {
-    const requests = await requestService.getMyRequests(req.user._id);
-    res.status(200).json({
-      success: true,
-      message: "Requests fetched successfully",
-      count: requests.length,
-      data: requests,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-exports.getAllRequests = async (req, res, next) => {
-  try {
-    const requests = await requestService.getAllRequests();
-    res.status(200).json({
-      success: true,
-      message: "Requests fetched successfully",
-      count: requests.length,
-      data: requests,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-exports.getRequest = async (req, res, next) => {
-  try {
-    const request = await requestService.getRequestById(req.params.id, req.user);
-    res
-      .status(200)
-      .json({ success: true, message: "Request fetched successfully", data: request });
-  } catch (error) {
-    next(error);
-  }
-};
-
-exports.updateDraft = async (req, res, next) => {
-  try {
-    const request = await requestService.updateDraft(req.params.id, req.body, req.user);
-    res
-      .status(200)
-      .json({ success: true, message: "Draft updated successfully", data: request });
-  } catch (error) {
-    next(error);
-  }
-};
-
-exports.submitRequest = async (req, res, next) => {
-  try {
-    const request = await requestService.submitRequest(req.params.id, req.user);
-    res
-      .status(200)
-      .json({ success: true, message: "Request submitted successfully", data: request });
-  } catch (error) {
-    next(error);
-  }
-};
-
-exports.discardDraft = async (req, res, next) => {
-  try {
-    await requestService.discardDraft(req.params.id, req.user);
-    res.status(200).json({ success: true, message: "Draft discarded successfully" });
-  } catch (error) {
-    next(error);
-  }
-};
-
-exports.cancelRequest = async (req, res, next) => {
-  try {
-    const request = await requestService.cancelRequest(req.params.id, req.user);
-    res
-      .status(200)
-      .json({ success: true, message: "Request cancelled successfully", data: request });
-  } catch (error) {
-    next(error);
-  }
-};
-
-exports.decideRequest = async (req, res, next) => {
-  try {
-    const request = await requestService.decideRequest(req.params.id, req.body, req.user);
-    const word = request.status === "APPROVED" ? "approved" : "rejected";
-    res
-      .status(200)
-      .json({ success: true, message: `Request ${word} successfully`, data: request });
-  } catch (error) {
-    next(error);
-  }
-};
+exports.create = asyncHandler(async (req, res) =>
+  ok(res, 201, "Draft created successfully", await service.create(req.user, req.body || {})));
+exports.my = asyncHandler(async (req, res) => list(res, await service.listMine(req.user)));
+exports.all = asyncHandler(async (req, res) => list(res, await service.listAll()));
+exports.getOne = asyncHandler(async (req, res) =>
+  ok(res, 200, "Request fetched successfully", await service.getOne(req.params.id, req.user)));
+exports.edit = asyncHandler(async (req, res) =>
+  ok(res, 200, "Draft updated successfully", await service.edit(req.params.id, req.user, req.body || {})));
+exports.submit = asyncHandler(async (req, res) =>
+  ok(res, 200, "Request submitted successfully", await service.submit(req.params.id, req.user)));
+exports.discard = asyncHandler(async (req, res) =>
+  ok(res, 200, "Draft discarded successfully", await service.discard(req.params.id, req.user)));
+exports.cancel = asyncHandler(async (req, res) =>
+  ok(res, 200, "Request cancelled successfully", await service.cancel(req.params.id, req.user)));
+exports.decide = asyncHandler(async (req, res) => {
+  const data = await service.decide(req.params.id, req.user, req.body || {});
+  ok(res, 200, `Request ${data.status === "APPROVED" ? "approved" : "rejected"} successfully`, data);
+});

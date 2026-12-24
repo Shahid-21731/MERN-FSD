@@ -1,93 +1,65 @@
+import { useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+import { getErrorInfo } from "../api/axiosClient";
+import Message from "../components/Message";
+import { useAuth } from "../context/AuthContext";
+import { validateLogin } from "../utils/validators";
 
-import { useState } from 'react'
-import { Link, useLocation } from 'react-router'
-import { getApiError } from '../api/axiosClient'
-import { useAuth } from '../context/useAuth'
-import { validateEmail } from '../utils/validators'
+export default function LoginPage() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const note = location.state; // { message, type } from register or the 401 interceptor
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
 
-function LoginPage() {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [fieldErrors, setFieldErrors] = useState({})
-  const [errorMessage, setErrorMessage] = useState('')
-  const [busy, setBusy] = useState(false)
+  const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-  const { login, notice } = useAuth()
-  const location = useLocation()
-  const message = notice || location.state?.message
-
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    setErrorMessage('')
-
-    const errors = {
-      email: validateEmail(email),
-      password: password ? undefined : 'Password is required',
-    }
-
-    setFieldErrors(errors)
-
-    if (Object.values(errors).some(Boolean)) return
-
-    setBusy(true)
-
+  const submit = async (e) => {
+    e.preventDefault();
+    if (busyRef.current) return;
+    setError(null);
+    const errs = validateLogin(form);
+    setFieldErrors(errs);
+    if (Object.keys(errs).length) return;
+    busyRef.current = true;
+    setBusy(true);
     try {
-      await login({ email, password })
-    } catch (error) {
-      setErrorMessage(getApiError(error).message)
-    } finally {
-      setBusy(false)
+      await login(form.email.trim(), form.password);
+      navigate("/dashboard", { replace: true });
+    } catch (err) {
+      setError(getErrorInfo(err).message); // 404 and 401 messages differ on purpose
+      busyRef.current = false;
+      setBusy(false);
     }
-  }
+  };
 
   return (
-    <main>
-      <h1>Log in</h1>
-
-      {message && !errorMessage && <p role="status">{message}</p>}
-      {errorMessage && <p role="alert">{errorMessage}</p>}
-
-      <form onSubmit={handleSubmit} noValidate>
-        <p>
-          <label>
-            Email
-            <br />
-            <input
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </label>
-          {fieldErrors.email && (
-            <span role="alert"> {fieldErrors.email}</span>
-          )}
-        </p>
-
-        <p>
-          <label>
-            Password
-            <br />
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </label>
-          {fieldErrors.password && (
-            <span role="alert"> {fieldErrors.password}</span>
-          )}
-        </p>
-
+    <div className="container">
+      <h1>Login</h1>
+      {!error && <Message type={note?.type || "success"} text={note?.message} />}
+      <Message type="error" text={error} />
+      <form onSubmit={submit} noValidate>
+        <label>
+          Email
+          <input id="email" name="email" type="email" placeholder="Email" autoComplete="username" value={form.email} onChange={change} />
+          {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
+        </label>
+        <label>
+          Password
+          <input id="password" name="password" type="password" placeholder="Password" autoComplete="current-password" value={form.password} onChange={change} />
+          {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
+        </label>
         <button type="submit" disabled={busy}>
-          {busy ? 'Please wait...' : 'Log in'}
+          {busy ? "Please wait..." : "Login"}
         </button>
       </form>
-
       <p>
-        <Link to="/register">Register</Link>
+        New here? <Link to="/register">Register</Link>
       </p>
-    </main>
-  )
+    </div>
+  );
 }
-
-export default LoginPage

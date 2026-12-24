@@ -1,15 +1,11 @@
 {
-  "name": "server",
+  "name": "05-mern-request-workflow-server",
   "version": "1.0.0",
-  "description": "",
   "main": "index.js",
-"scripts": {
-  "start": "node index.js"
-},
-  "keywords": [],
-  "author": "",
+  "scripts": {
+    "start": "node index.js"
+  },
   "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",

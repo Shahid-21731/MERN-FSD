@@ -1,127 +1,71 @@
+import { useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import * as authApi from "../api/authApi";
+import { getErrorInfo } from "../api/axiosClient";
+import Message from "../components/Message";
+import { validateRegister } from "../utils/validators";
 
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { registerUser } from '../api/authApi'
-import { getApiError } from '../api/axiosClient'
-import {
-  validateAge,
-  validateEmail,
-  validateName,
-  validatePassword,
-} from '../utils/validators'
+export default function RegisterPage() {
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ name: "", email: "", password: "", age: "" });
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [error, setError] = useState(null); // { message, errors }
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
 
-const FIELDS = [
-  { name: 'name', label: 'Name', type: 'text' },
-  { name: 'email', label: 'Email', type: 'email' },
-  { name: 'password', label: 'Password', type: 'password' },
-  { name: 'age', label: 'Age', type: 'number' },
-]
+  const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-function RegisterPage() {
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    password: '',
-    age: '',
-  })
-
-  const [fieldErrors, setFieldErrors] = useState({})
-  const [apiError, setApiError] = useState(null)
-  const [busy, setBusy] = useState(false)
-
-  const navigate = useNavigate()
-
-  const handleChange = (event) => {
-    setForm({
-      ...form,
-      [event.target.name]: event.target.value,
-    })
-  }
-
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    setApiError(null)
-
-    const errors = {
-      name: validateName(form.name),
-      email: validateEmail(form.email),
-      password: validatePassword(form.password),
-      age: validateAge(form.age),
-    }
-
-    setFieldErrors(errors)
-
-    if (Object.values(errors).some(Boolean)) return
-
-    setBusy(true)
-
+  const submit = async (e) => {
+    e.preventDefault();
+    if (busyRef.current) return;
+    setError(null);
+    const errs = validateRegister(form);
+    setFieldErrors(errs);
+    if (Object.keys(errs).length) return; // invalid: no request
+    busyRef.current = true;
+    setBusy(true);
     try {
-      await registerUser({
-        ...form,
+      // no role field: the backend always creates a USER
+      await authApi.register({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        password: form.password,
         age: Number(form.age),
-      })
-
-      navigate('/login', {
-        state: {
-          message: 'Registration successful. Please log in.',
-        },
-      })
-    } catch (error) {
-      setApiError(getApiError(error))
+      });
+      navigate("/login", { replace: true, state: { message: "Registration successful. Please log in." } });
+    } catch (err) {
+      const info = getErrorInfo(err);
+      setError({ message: info.message, errors: info.errors });
     } finally {
-      setBusy(false)
+      busyRef.current = false;
+      setBusy(false);
     }
-  }
+  };
+
+  const field = (name, label, type = "text") => (
+    <label>
+      {label}
+      <input id={name} name={name} type={type} placeholder={label} value={form[name]} onChange={change} />
+      {fieldErrors[name] && <span className="field-error">{fieldErrors[name]}</span>}
+    </label>
+  );
 
   return (
-    <main>
+    <div className="container">
       <h1>Register</h1>
-
-      {apiError && (
-        <div role="alert">
-          <p>{apiError.message}</p>
-
-          <ul>
-            {apiError.errors.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} noValidate>
-        {FIELDS.map((field) => (
-          <p key={field.name}>
-            <label>
-              {field.label}
-              <br />
-
-              <input
-                type={field.type}
-                name={field.name}
-                value={form[field.name]}
-                onChange={handleChange}
-              />
-            </label>
-
-            {fieldErrors[field.name] && (
-              <span role="alert">
-                {' '}{fieldErrors[field.name]}
-              </span>
-            )}
-          </p>
-        ))}
-
+      <Message type="error" text={error?.message} errors={error?.errors} />
+      <form onSubmit={submit} noValidate>
+        {field("name", "Name")}
+        {field("email", "Email", "email")}
+        {field("password", "Password", "password")}
+        {field("age", "Age", "number")}
         <button type="submit" disabled={busy}>
-          {busy ? 'Please wait...' : 'Register'}
+          {busy ? "Please wait..." : "Register"}
         </button>
       </form>
-
       <p>
-        <Link to="/login">Log in</Link>
+        Already registered? <Link to="/login">Log in</Link>
       </p>
-    </main>
-  )
+    </div>
+  );
 }
-
-export default RegisterPage

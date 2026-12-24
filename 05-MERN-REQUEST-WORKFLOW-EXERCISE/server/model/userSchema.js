@@ -1,13 +1,14 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
-const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*[^A-Za-z0-9]).{8,}$/;
+
 const userSchema = new mongoose.Schema(
   {
     name: {
       type: String,
       required: [true, "Name is required"],
       trim: true,
+      minlength: [2, "Name must be at least 2 characters"],
+      maxlength: [50, "Name cannot exceed 50 characters"],
     },
     email: {
       type: String,
@@ -15,23 +16,23 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      match: [EMAIL_REGEX, "Please provide a valid email address"],
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Email is invalid"],
     },
     password: {
       type: String,
       required: [true, "Password is required"],
-      minlength: [8, "Password must be at least 8 characters"],
-      validate: {
-        validator: (value) => PASSWORD_REGEX.test(value),
-        message:
-          "Password must contain at least one uppercase letter, one lowercase letter and one special character",
-      },
       select: false,
+      validate: {
+        // runs on the plain password, before the pre("save") hook hashes it
+        validator: (v) => v.length >= 8 && /[A-Z]/.test(v) && /[a-z]/.test(v) && /[^A-Za-z0-9]/.test(v),
+        message: "Password must be at least 8 characters with an uppercase letter, a lowercase letter and a special character",
+      },
     },
     age: {
       type: Number,
       required: [true, "Age is required"],
       min: [18, "Age must be 18 or above"],
+      validate: { validator: Number.isInteger, message: "Age must be a whole number" },
     },
     role: {
       type: String,
@@ -39,20 +40,17 @@ const userSchema = new mongoose.Schema(
       default: "USER",
     },
   },
-  { timestamps: true }
+  { timestamps: true, versionKey: false }
 );
+
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) return;
   this.password = await bcrypt.hash(this.password, 10);
 });
-userSchema.methods.comparePassword = function (plainPassword) {
-  return bcrypt.compare(plainPassword, this.password);
+
+userSchema.methods.comparePassword = function (plain) {
+  return bcrypt.compare(plain, this.password);
 };
-userSchema.set("toJSON", {
-  transform: (doc, ret) => {
-    delete ret.password;
-    delete ret.__v;
-    return ret;
-  },
-});
+
+// Export the model directly (CommonJS) so scripts/createAdmin.js can use it.
 module.exports = mongoose.model("User", userSchema);

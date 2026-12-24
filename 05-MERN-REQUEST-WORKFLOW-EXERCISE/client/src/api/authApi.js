@@ -1,17 +1,6 @@
-import axiosClient from './axiosClient'
-export const registerUser = async(formData) =>{
-    const response = await axiosClient.post('/auth/register', formData)
-    return response.data
-}
-export const loginUser = async(credentials) =>{
-    const response = await axiosClient.post('/auth/login', credentials)
-    return response.data
-}
-export const getMe = async(config)=>{
-    const response = await axiosClient.get('/auth/me', config)
-    return response.data
-}
-export const logoutUser = async() =>{
-    const response = await axiosClient.post('/auth/logout')
-    return response.data
-}
+import client from "./axiosClient";
+
+export const register = (body) => client.post("/auth/register", body);
+export const login = (body) => client.post("/auth/login", body);
+export const me = (config) => client.get("/auth/me", config);
+export const logout = () => client.post("/auth/logout");
